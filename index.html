@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-paleta="cobalto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda de Reparos</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f4fd8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reparos">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script>try{const p=localStorage.getItem('ar-paleta');if(p)document.documentElement.dataset.paleta=p}catch(e){}</script>
+<style>
+/* Paletas — todas em modo escuro.
+   --pri: cor da faixa e botões principais (texto branco por cima)
+   --acc: acento "fita de trena" (texto escuro por cima) */
+:root{color-scheme:dark;--ok:#5fd08a;--red:#ff7a70;--onacc:#15120a}
+[data-paleta=cobalto]{--bg:#0d1219;--card:#141b25;--soft:#1a2330;--line:#26303e;--ink:#e9edf3;--mut:#9aa4b2;--pri:#2350d6;--pri2:#163aa8;--acc:#ffc81e;--acc2:#d9a400;--link:#9db8ff}
+[data-paleta=cobre]{--bg:#130f0d;--card:#1d1714;--soft:#251d19;--line:#352a24;--ink:#f1e9e3;--mut:#b3a398;--pri:#b4532a;--pri2:#8a3c1b;--acc:#5fd0bd;--acc2:#36a592;--link:#ffb48f}
+[data-paleta=petroleo]{--bg:#0a1414;--card:#101f1f;--soft:#152828;--line:#203636;--ink:#e3f0ee;--mut:#93aeaa;--pri:#0f7676;--pri2:#0a5656;--acc:#f2c14e;--acc2:#c99a25;--link:#7fe0d6}
+[data-paleta=grafite]{--bg:#111111;--card:#1b1b1b;--soft:#222222;--line:#2f2f2f;--ink:#ededed;--mut:#a3a3a3;--pri:#333333;--pri2:#1f1f1f;--acc:#c6f432;--acc2:#9fc61d;--link:#d8ff6a}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+a{color:var(--link)}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.tape{height:6px;background:repeating-linear-gradient(90deg,var(--acc) 0 18px,var(--acc2) 18px 19px,var(--acc) 19px 36px,#000 36px 38px)}
+.top{background:var(--pri);color:#fff;padding:calc(16px + env(safe-area-inset-top)) max(4vw,16px) 0}
+.trow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1100px;margin:0 auto}
+.top h1{font-size:clamp(28px,5vw,40px);flex:1}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.85;margin-top:4px}
+.tabs{display:flex;gap:4px;max-width:1100px;margin:14px auto 0;overflow-x:auto}
+.tabs a{flex:none;color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:600;opacity:.85}
+.tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
+.envbar{background:var(--acc);color:var(--onacc);text-align:center;font-size:13px;font-weight:600;padding:4px 10px}
+main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) calc(80px + env(safe-area-inset-bottom))}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:inherit;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc2);color:var(--onacc)}
+.btn.blue{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.ghost{background:transparent}
+.btn.onpri{background:transparent;color:#fff;border-color:rgb(255 255 255/.45)}
+.btn.danger{color:var(--red)}
+.btn.sm{min-height:36px;padding:0 10px;font-size:14px}
+.btn.full{width:100%}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chip:focus-visible,.tabs a:focus-visible,.sw:focus-visible,.link:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+input::placeholder,textarea::placeholder{color:var(--mut);opacity:.8}
+textarea{min-height:76px;resize:vertical}
+label.f{display:block;font-weight:600;font-size:14px;margin-bottom:12px}
+label.f>span{display:block;margin-bottom:4px}
+.hint{color:var(--mut);font-size:13px;font-weight:400}
+.mut{color:var(--mut)}
+.link{background:none;border:0;color:var(--link);text-decoration:underline;cursor:pointer;padding:8px 0;font-weight:500}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.bar h2{font-size:30px;flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px;font-weight:500}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip b{font-weight:700;margin-left:4px}
+.list{display:grid;gap:12px}
+.ticket{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--pri);border-radius:12px;padding:14px 16px;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;text-align:left;width:100%}
+[data-paleta=grafite] .ticket{border-left-color:#6b6b6b}
+.ticket.fail{border-left-color:var(--red)}.ticket.done{border-left-color:var(--ok)}
+.ticket h3{font-size:22px}
+.ticket .val{font:700 22px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.ticket .meta{color:var(--mut);font-size:14px;grid-column:1/-1}
+.ticket .meta b{color:var(--ink)}
+.rail{grid-column:1/-1;display:flex;gap:3px;margin-top:6px}
+.rail i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.rail i.on{background:var(--acc)}.ticket.done .rail i.on{background:var(--ok)}.ticket.fail .rail i.on{background:var(--red)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.teg{background:var(--acc);color:var(--onacc)}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:32px 20px;text-align:center;color:var(--mut)}
+.empty h3{color:var(--ink);font-size:24px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.6);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto;z-index:20}
+.dlg.open{display:flex}
+.sheet{background:var(--bg);border:1px solid var(--line);border-radius:16px;width:min(760px,100%);box-shadow:0 20px 60px rgb(0 0 0/.5)}
+.sheet.narrow{width:min(520px,100%)}
+.sheet header{background:var(--pri);color:#fff;padding:16px 20px;border-radius:15px 15px 0 0;display:flex;gap:10px;align-items:center}
+.sheet header h2{font-size:28px;flex:1}
+.sb{padding:18px 20px}
+.sec{border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+.sec>h3{font-size:22px;margin-bottom:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;min-height:44px;border:0;background:var(--card);cursor:pointer;font-weight:600}
+.seg button.on{background:var(--acc);color:var(--onacc)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 80px auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.item input{min-height:38px;padding:6px 8px;text-align:right}
+.item .n{font-weight:600;white-space:nowrap}
+.sum{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:12px}
+.sum div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.sum div span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum .big{font:700 24px "Barlow Condensed",sans-serif;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.steps{display:grid;gap:8px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,210px);gap:10px;align-items:center}
+.step .dot{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.step.on .dot{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.step b{display:block}.step input{min-height:40px}
+.dur{margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--acc);color:var(--onacc);font-weight:600}
+.failbox{border:1px solid var(--red);border-radius:12px;padding:12px 14px;margin-top:12px}
+.foot{display:flex;gap:10px;flex-wrap:wrap;padding:14px 20px 20px;border-top:1px solid var(--line)}
+.foot .sp{flex:1}
+.err{color:var(--red);font-weight:600;font-size:14px;min-height:20px;margin:6px 0}
+.okmsg{color:var(--ok);font-weight:600;font-size:14px;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:40;display:none;gap:10px;align-items:center;max-width:calc(100% - 24px);flex-wrap:wrap}
+.toast.show{display:flex}.toast a{color:var(--bg);font-weight:700}
+.note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:14px}
+.dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.w{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative}
+.w.wide{grid-column:1/-1}
+.w>h3{font-size:22px;margin-bottom:12px}.editing .w>h3{padding-right:130px}
+.wtools{position:absolute;top:10px;right:10px;display:none;gap:4px}
+.editing .wtools{display:flex}
+.w.off{opacity:.45}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.kpi span{display:block;color:var(--mut);font-size:14px}
+.kpi strong{font:700 clamp(28px,4vw,38px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.hb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px}
+.hb .t{height:18px;background:var(--soft);border-radius:4px;overflow:hidden}
+.hb .t i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.hb .v{white-space:nowrap;font-weight:600;text-align:right}
+.cols{display:flex;align-items:flex-end;gap:8px;height:180px;padding-top:20px}
+.cols .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px;gap:4px}
+.cols .c i{display:block;width:100%;max-width:46px;background:var(--line);border-radius:6px 6px 0 0;min-height:2px}
+.cols .c:last-child i{background:var(--acc)}
+.cols .c em{font-style:normal;color:var(--mut);white-space:nowrap}
+.cols .c b{font-size:12px;white-space:nowrap}
+.up{display:grid;gap:8px}
+.up button{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;cursor:pointer}
+.up .when{font:700 18px/1.1 "Barlow Condensed",sans-serif}
+.up .when small{display:block;font:500 13px Barlow,sans-serif;color:var(--mut)}
+/* clientes */
+.tag.novo{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--ink)}
+.tag.ret{background:color-mix(in srgb,var(--ok) 25%,transparent);color:var(--ink)}
+.picks{display:grid;gap:6px;margin-top:8px}
+.pick{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.pick:hover,.pick:focus-visible{border-color:var(--acc)}
+.pick .hint{white-space:nowrap}
+.cliCard{display:flex;gap:10px;align-items:center;justify-content:space-between;border:2px solid var(--acc);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.okt{color:var(--ink)}
+.stk .c .bars{display:flex;flex-direction:column;width:100%;max-width:46px;min-height:2px;border-radius:6px 6px 0 0;overflow:hidden}
+.stk .c .bars i{display:block;width:100%;max-width:none;border-radius:0;min-height:0}
+.stk .c .bars i.nv,.lg.nv{background:var(--acc)}.stk .c .bars i.r,.lg.r{background:var(--ok)}
+.lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:baseline}
+/* login */
+.login{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
+.login .hero{background:var(--pri);color:#fff;padding:calc(40px + env(safe-area-inset-top)) 20px 64px;text-align:center}
+.login .hero h1{font-size:clamp(40px,9vw,56px)}
+.login .hero p{margin:8px 0 0;opacity:.9}
+.login .box{width:min(420px,calc(100% - 32px));margin:-40px auto 40px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 16px 40px rgb(0 0 0/.4);align-self:start}
+.login .box h2{font-size:26px;margin-bottom:14px}
+.pw{position:relative}.pw input{padding-right:76px}
+.pw button{position:absolute;right:4px;top:4px;min-height:36px;border:0;background:transparent;color:var(--link);font-weight:600;cursor:pointer;padding:0 10px}
+.loading{min-height:100vh;display:grid;place-items:center;color:var(--mut)}
+/* paletas */
+.sws{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.sw{border:2px solid var(--line);border-radius:12px;background:var(--card);padding:10px;cursor:pointer;text-align:left;font-weight:600;font-size:14px}
+.sw.on{border-color:var(--acc)}
+.sw i{display:flex;height:28px;border-radius:6px;overflow:hidden;margin-bottom:6px}
+.sw i b{flex:1}
+@media(max-width:700px){.dash{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ .dlg{padding:0}.sheet{border-radius:0;min-height:100%;border:0}.sheet header{border-radius:0;padding-top:calc(16px + env(safe-area-inset-top))}
+ .g2{grid-template-columns:minmax(0,1fr)}
+ .top h1{flex-basis:100%;font-size:32px}.top h1 small{display:none}.top .trow .btn.pri{flex:1}
+ #busca{max-width:none!important;flex:1 1 100%;order:3}
+ .step{grid-template-columns:44px minmax(0,1fr)}.step input{grid-column:2}
+ .item{grid-template-columns:minmax(0,1fr) 70px auto}.item .n{grid-column:1/3}
+ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.ticket{transition:transform .15s}.ticket:hover{transform:translateY(-2px)}}
+</style>
+</head>
+<body>
+<div class="envbar" id="envbar" hidden>Ambiente de desenvolvimento</div>
+
+<div class="loading" id="v-loading">Carregando…</div>
+
+<!-- LOGIN -->
+<section class="login" id="v-login" hidden>
+ <div><div class="hero"><h1>Agenda de Reparos</h1><p>Acesso restrito</p></div><div class="tape"></div></div>
+ <div class="box">
+  <form id="fLogin" novalidate>
+   <h2 id="loginTitle">Entrar</h2>
+   <label class="f"><span>Usuário (e-mail)</span><input id="lEmail" type="email" autocomplete="username" inputmode="email" required></label>
+   <label class="f"><span>Senha</span><span class="pw"><input id="lSenha" type="password" autocomplete="current-password" required><button type="button" data-eye="lSenha">Mostrar</button></span></label>
+   <p class="err" id="lErr" role="alert"></p>
+   <button class="btn pri full" id="lOk" type="submit">Entrar</button>
+   <button class="link" type="button" id="lEsqueci" hidden>Esqueceu a senha?</button>
+  </form>
+  <form id="fReset" hidden novalidate>
+   <h2>Recuperar senha</h2>
+   <p class="mut" style="margin-top:0">Informe o e-mail de acesso. Se ele estiver cadastrado, você receberá um link para criar uma nova senha (confira também a caixa de spam).</p>
+   <label class="f"><span>E-mail</span><input id="rEmail" type="email" autocomplete="username" inputmode="email" required></label>
+   <p class="err" id="rErr" role="alert"></p><p class="okmsg" id="rOk" role="status"></p>
+   <button class="btn pri full" id="rBtn" type="submit">Enviar link</button>
+   <button class="link" type="button" id="rVoltar">Voltar para o login</button>
+  </form>
+ </div>
+</section>
+
+<!-- APP -->
+<div id="v-app" hidden>
+<header class="top">
+ <div class="trow">
+  <h1>Agenda de Reparos<small>Atendimentos, preços e agenda num só lugar</small></h1>
+  <button class="btn pri" id="novoAt">+ Novo atendimento</button>
+  <button class="btn onpri" id="conta" aria-label="Conta e aparência">Conta</button>
+ </div>
+ <nav class="tabs" id="tabs">
+  <a href="#painel" data-v="painel">Painel</a>
+  <a href="#atendimentos" data-v="atendimentos">Atendimentos</a>
+  <a href="#clientes" data-v="clientes">Clientes</a>
+  <a href="#reparos" data-v="reparos">Reparos</a>
+ </nav>
+</header>
+<div class="tape"></div>
+<main>
+ <div class="note" id="note" hidden></div>
+ <section id="v-painel" hidden>
+  <div class="bar"><h2>Painel</h2>
+   <select id="periodo" style="width:auto" aria-label="Período">
+    <option value="mes">Este mês</option><option value="30">Últimos 30 dias</option><option value="ano">Este ano</option><option value="tudo">Tudo</option>
+   </select>
+   <button class="btn" id="personalizar">Personalizar</button>
+  </div>
+  <div class="dash" id="dash"></div>
+ </section>
+ <section id="v-atendimentos" hidden>
+  <div class="bar"><h2>Atendimentos</h2>
+   <input id="busca" type="search" placeholder="Buscar cliente, apto, reparo…" style="max-width:280px" aria-label="Buscar">
+   <button class="btn" id="csv">Exportar CSV</button>
+  </div>
+  <div class="chips" id="filtros"></div>
+  <div class="list" id="lista"></div>
+ </section>
+ <section id="v-clientes" hidden>
+  <div class="bar" style="margin-bottom:4px"><h2>Clientes</h2><button class="btn blue" id="novoCli">+ Novo cliente</button></div>
+  <p class="mut" id="cliResumo" style="margin:0 0 12px"></p>
+  <input id="buscaCli" type="search" placeholder="Buscar por nome ou telefone…" aria-label="Buscar cliente" style="margin-bottom:14px">
+  <div class="note" id="migra" hidden><span id="migraTxt"></span> <button class="btn sm" id="migraBtn">Criar clientes a partir deles</button></div>
+  <div id="tabCli"></div>
+ </section>
+ <section id="v-reparos" hidden>
+  <div class="bar"><h2>Tipos de reparo</h2><button class="btn blue" id="novoRp">+ Novo tipo de reparo</button></div>
+  <p class="mut" style="margin-top:-6px">Preço sugerido = (horas × custo da hora + materiais) × (1 + lucro %) + deslocamento.</p>
+  <div id="tabRp"></div>
+ </section>
+</main>
+</div>
+
+<div class="dlg" id="dlgAt" role="dialog" aria-modal="true" aria-labelledby="atTitle"><div class="sheet" id="atSheet"></div></div>
+<div class="dlg" id="dlgCli" role="dialog" aria-modal="true" aria-labelledby="cliTitle"><div class="sheet" id="cliSheet"></div></div>
+<div class="dlg" id="dlgRp" role="dialog" aria-modal="true" aria-labelledby="rpTitle"><div class="sheet" id="rpSheet"></div></div>
+<div class="dlg" id="dlgConta" role="dialog" aria-modal="true" aria-labelledby="ctTitle"><div class="sheet narrow">
+ <header><h2 id="ctTitle">Conta</h2><button class="btn sm onpri" data-close>Fechar</button></header>
+ <div class="sb">
+  <p style="margin-top:0">Conectado como <b id="ctEmail"></b></p>
+  <div class="sec"><h3>Aparência</h3><div class="sws" id="sws"></div></div>
+  <div class="sec" id="secSenha"><h3>Trocar senha</h3>
+   <p class="note" id="ctAviso" hidden>Por segurança, troque a senha inicial agora.</p>
+   <form id="fSenha" novalidate>
+    <input type="email" autocomplete="username" id="ctUser" hidden>
+    <label class="f"><span>Senha atual</span><span class="pw"><input id="sAtual" type="password" autocomplete="current-password"><button type="button" data-eye="sAtual">Mostrar</button></span></label>
+    <label class="f"><span>Nova senha <span class="hint">mínimo de 8 caracteres</span></span><span class="pw"><input id="sNova" type="password" autocomplete="new-password"><button type="button" data-eye="sNova">Mostrar</button></span></label>
+    <label class="f"><span>Repita a nova senha</span><input id="sNova2" type="password" autocomplete="new-password"></label>
+    <p class="err" id="sErr" role="alert"></p><p class="okmsg" id="sOk" role="status"></p>
+    <button class="btn blue" id="sBtn" type="submit">Salvar nova senha</button>
+   </form>
+  </div>
+  <div class="sec"><h3>Backup dos dados</h3>
+   <p class="mut" style="margin-top:0">Guarde uma cópia de tudo num arquivo. Serve também para trazer o backup da versão do Claude.</p>
+   <div class="bar"><button class="btn" id="backup">Baixar backup</button><label class="btn" for="restaurar">Restaurar backup</label><input type="file" id="restaurar" accept=".json,application/json" hidden></div>
+  </div>
+ </div>
+ <div class="foot"><span class="sp"></span><button class="btn danger" id="sair">Sair</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
