@@ -96,13 +96,56 @@ if (configurado) {
 } else {
   $("#v-loading").innerHTML = '<div style="max-width:440px;padding:20px;text-align:center"><h2 style="font-size:30px;color:var(--ink)">Falta configurar o Firebase</h2><p>Preencha o arquivo <b>config.js</b> com os dados do seu projeto Firebase (veja o README).</p></div>';
 }
+/* ---------- criptografia dos dados dos clientes (Web Crypto, AES-256-GCM) ----------
+   Uma chave de dados aleatória cifra os campos pessoais antes de irem para o Firebase.
+   Ela fica guardada em config/cofre "embrulhada" duas vezes: pela frase-chave e pelo código de recuperação.
+   No aparelho, a chave fica no IndexedDB como CryptoKey não exportável. */
+const te = new TextEncoder(), td = new TextDecoder();
+const ITER = 600000, ITER_REC = 150000;
+const SENS = { clientes: ["nome", "telefone", "obs"], atendimentos: ["cliente", "whats", "apto", "endereco", "obs", "motivo"] };
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const b64 = buf => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s) };
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const genCode = () => Array.from(rand(32), b => CODE_ABC[b & 31]).join("").match(/.{4}/g).join("-");
+const normCode = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+async function kdf(secret, salt, iter) {
+  const base = await crypto.subtle.importKey("raw", te.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]);
+}
+async function wrapK(dk, kek) { const iv = rand(12); return { iv: b64(iv), ct: b64(await crypto.subtle.wrapKey("raw", dk, kek, { name: "AES-GCM", iv })) } }
+const unwrapK = (w, kek, ext) => crypto.subtle.unwrapKey("raw", ub64(w.ct), kek, { name: "AES-GCM", iv: ub64(w.iv) }, { name: "AES-GCM", length: 256 }, ext, ["encrypt", "decrypt"]);
+async function encStr(key, str) { const iv = rand(12); return "v1:" + b64(iv) + ":" + b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, te.encode(str))) }
+async function decStr(key, s) { const [, iv, ct] = String(s).split(":"); return td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(iv) }, key, ub64(ct))) }
+async function naoExportavel(k) { return crypto.subtle.importKey("raw", await crypto.subtle.exportKey("raw", k), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) }
+const idbOpen = () => new Promise((res, rej) => { const q = indexedDB.open("ar-cofre", 1); q.onupgradeneeded = () => q.result.createObjectStore("k"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error) });
+async function idb(mode, k, v) {
+  try { const d = await idbOpen(); return await new Promise((res, rej) => { const st = d.transaction("k", mode === "get" ? "readonly" : "readwrite").objectStore("k"); const q = mode === "get" ? st.get(k) : mode === "set" ? st.put(v, k) : st.delete(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error) }) }
+  catch (e) { return undefined }
+}
+let KEY = null, COFRE = null, cofreUnsub = null, etapaCodigo = false, appIniciado = false;
+const decCache = new Map();
+async function verificaChave(k, c) { try { return (await decStr(k, c.check)) === "ok" } catch (e) { return false } }
+async function selar(col, obj) {
+  const o = JSON.parse(JSON.stringify(obj)), f = SENS[col]; if (!f) return o;
+  if (!KEY) throw { code: "cofre-trancado" };
+  const pv = {}; for (const k of f) if (k in o) { pv[k] = o[k]; delete o[k] }
+  o.p = await encStr(KEY, JSON.stringify(pv)); return o;
+}
+async function abrirDoc(raw) {
+  if (!raw.p) return raw;
+  const { p, ...o } = raw;
+  let pv = decCache.get(p);
+  if (!pv) { try { pv = JSON.parse(await decStr(KEY, p)); decCache.set(p, pv) } catch (e) { return { ...o, _ilegivel: true } } }
+  return { ...o, ...pv };
+}
 const note = t => { const n = $("#note"); n.textContent = t || ""; n.hidden = !t };
 
 async function put(col, obj) {
   obj.atualizadoEm = Date.now();
   const arr = S[COLS[col]], i = arr.findIndex(x => x.id === obj.id); i < 0 ? arr.push(obj) : arr[i] = obj;
   renderAll();
-  try { await setDoc(doc(fs, col, obj.id), JSON.parse(JSON.stringify(obj))) }
+  try { await setDoc(doc(fs, col, obj.id), await selar(col, obj)) }
   catch (e) { toast("Não foi possível salvar (" + (e.code || "erro") + "). Tente de novo.") }
 }
 async function del(col, id) {
@@ -123,7 +166,18 @@ function startData() {
     else if (!negado) note("Não foi possível ler os dados agora (" + (e.code || "erro") + ").");
   };
   for (const col of Object.keys(COLS)) {
-    unsubs.push(onSnapshot(collection(fs, col), { includeMetadataChanges: false }, s => { S[COLS[col]] = s.docs.map(d => ({ ...d.data(), id: d.id })); ready = true; got(s.metadata); renderAll() }, fail));
+    let seq = 0, migrado = false;
+    unsubs.push(onSnapshot(collection(fs, col), { includeMetadataChanges: false }, async s => {
+      const my = ++seq, raws = s.docs.map(d => ({ ...d.data(), id: d.id }));
+      const docs = await Promise.all(raws.map(abrirDoc)); if (my !== seq) return;
+      S[COLS[col]] = docs; ready = true; got(s.metadata); renderAll();
+      const ileg = docs.filter(d => d._ilegivel).length;
+      if (ileg) note(`${ileg} registro(s) não puderam ser lidos com a chave deste aparelho.`);
+      if (!migrado && !s.metadata.fromCache && SENS[col]) { // dados gravados antes da criptografia: cifra agora
+        migrado = true;
+        for (const raw of raws) if (!raw.p && SENS[col].some(k => raw[k])) await setDoc(doc(fs, col, raw.id), await selar(col, raw)).catch(() => {});
+      }
+    }, fail));
   }
   unsubs.push(onSnapshot(doc(fs, "config", "painel"), s => { if (s.exists()) S.dash = { ...s.data() }; if (view === "painel" && ready) renderDash() }, fail));
   unsubs.push(onSnapshot(doc(fs, "config", "preferencias"), s => { if (s.exists() && s.data().paleta) setPaleta(s.data().paleta) }, fail));
@@ -143,10 +197,88 @@ const msgAuth = e => ({
   "auth/missing-password": "Informe a senha."
 }[e.code] || "Algo deu errado (" + (e.code || e.message) + ").");
 
-function show(v) { for (const k of ["loading", "login", "app"]) $("#v-" + k).hidden = k !== v }
+function show(v) { for (const k of ["loading", "login", "cofre", "app"]) $("#v-" + k).hidden = k !== v }
 if (auth) onAuthStateChanged(auth, u => {
-  if (u) { $("#ctEmail").textContent = u.email; $("#ctUser").value = u.email; show("app"); stopData(); startData(); go() }
-  else { stopData(); show("login"); fecharTodos(); setTimeout(() => $("#lEmail").focus(), 30) }
+  stopData(); cofreUnsub?.(); cofreUnsub = null; KEY = null; COFRE = null; appIniciado = false; etapaCodigo = false; decCache.clear();
+  if (u) {
+    $("#ctEmail").textContent = u.email; $("#ctUser").value = u.email; show("loading");
+    cofreUnsub = onSnapshot(doc(fs, "config", "cofre"), s => {
+      if (s.metadata.fromCache && !s.exists()) return; // espera o servidor confirmar que não existe
+      COFRE = s.exists() ? s.data() : null; gate();
+    }, e => { if (e.code === "permission-denied") sair("Este usuário não tem permissão para acessar os dados."); else $("#v-loading").textContent = "Não foi possível conectar (" + (e.code || "erro") + ")." });
+  } else { show("login"); fecharTodos(); setTimeout(() => $("#lEmail").focus(), 30) }
+});
+async function gate() {
+  if (etapaCodigo) return;
+  if (!COFRE) return cofreModo("criar");
+  if (KEY && await verificaChave(KEY, COFRE)) return entrarApp();
+  const k = await idb("get", auth.currentUser.uid);
+  if (k && await verificaChave(k, COFRE)) { KEY = k; return entrarApp() }
+  if (k) await idb("del", auth.currentUser.uid);
+  KEY = null; if (appIniciado) { stopData(); appIniciado = false }
+  cofreModo("abrir");
+}
+function entrarApp() { if (appIniciado) return; appIniciado = true; fecharTodos(); show("app"); startData(); go() }
+function cofreModo(m) {
+  show("cofre"); for (const k of ["criar", "codigo", "abrir", "recuperar"]) $("#cf-" + k).hidden = k !== m;
+  $$("#v-cofre .err").forEach(e => e.textContent = "");
+  setTimeout(() => $(`#cf-${m} input`)?.focus(), 30);
+}
+function validaFrase(a, b) { if (a.length < 10) return "A frase-chave precisa ter pelo menos 10 caracteres."; if (a !== b) return "As duas frases não são iguais."; return "" }
+async function ocupado(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = "Aguarde…"; try { await fn() } finally { btn.disabled = false; btn.textContent = t } }
+$("#cf-criar").addEventListener("submit", e => { e.preventDefault(); const a = $("#cfNova").value, b = $("#cfNova2").value, er = validaFrase(a, b); if (er) return $("#cfErrCriar").textContent = er;
+  ocupado($("#cfBtnCriar"), async () => {
+    try {
+      const dk = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+      const salt = rand(16), saltRec = rand(16), code = genCode();
+      const c = { v: 1, iter: ITER, iterRec: ITER_REC, salt: b64(salt), saltRec: b64(saltRec), wrapSenha: await wrapK(dk, await kdf(a, salt, ITER)), wrapRec: await wrapK(dk, await kdf(normCode(code), saltRec, ITER_REC)), check: await encStr(dk, "ok"), criadoEm: nowStr() };
+      KEY = await naoExportavel(dk); await idb("set", auth.currentUser.uid, KEY);
+      etapaCodigo = true; await setDoc(doc(fs, "config", "cofre"), c); COFRE = c;
+      $("#cfCodigo").textContent = code; $("#cfGuardei").checked = false; $("#cfContinuar").disabled = true; $("#cfNova").value = $("#cfNova2").value = "";
+      cofreModo("codigo");
+    } catch (err) { etapaCodigo = false; KEY = null; $("#cfErrCriar").textContent = "Não foi possível criar a proteção (" + (err.code || err.message || "erro") + ")." }
+  });
+});
+$("#cfGuardei").onchange = e => $("#cfContinuar").disabled = !e.target.checked;
+$("#cfCopiar").onclick = async () => { try { await navigator.clipboard.writeText($("#cfCodigo").textContent); toast("Código copiado. Guarde fora do celular também.") } catch (e) { toast("Não deu para copiar: anote o código à mão.") } };
+$("#cfContinuar").onclick = () => { etapaCodigo = false; $("#cfCodigo").textContent = ""; gate() };
+$("#cf-abrir").addEventListener("submit", e => { e.preventDefault(); const f = $("#cfFrase").value; if (!f) return $("#cfErrAbrir").textContent = "Digite a frase-chave.";
+  ocupado($("#cfBtnAbrir"), async () => {
+    try { const k = await unwrapK(COFRE.wrapSenha, await kdf(f, ub64(COFRE.salt), COFRE.iter), false); KEY = k; await idb("set", auth.currentUser.uid, k); $("#cfFrase").value = ""; gate() }
+    catch (err) { $("#cfErrAbrir").textContent = "Frase-chave incorreta." }
+  });
+});
+$("#cfEsqueci").onclick = () => cofreModo("recuperar");
+$("#cfVoltar").onclick = () => cofreModo("abrir");
+$("#cf-recuperar").addEventListener("submit", e => { e.preventDefault();
+  const code = normCode($("#cfRec").value), a = $("#cfRecNova").value, b = $("#cfRecNova2").value;
+  if (code.length !== 32) return $("#cfErrRec").textContent = "O código de recuperação tem 32 letras e números.";
+  const er = validaFrase(a, b); if (er) return $("#cfErrRec").textContent = er;
+  ocupado($("#cfBtnRec"), async () => {
+    let dk; try { dk = await unwrapK(COFRE.wrapRec, await kdf(code, ub64(COFRE.saltRec), COFRE.iterRec || ITER_REC), true) } catch (err) { return $("#cfErrRec").textContent = "Código de recuperação incorreto." }
+    KEY = await naoExportavel(dk); await idb("set", auth.currentUser.uid, KEY);
+    const salt = rand(16); await setDoc(doc(fs, "config", "cofre"), { ...COFRE, salt: b64(salt), iter: ITER, wrapSenha: await wrapK(dk, await kdf(a, salt, ITER)) });
+    $("#cfRec").value = $("#cfRecNova").value = $("#cfRecNova2").value = ""; toast("Nova frase-chave definida."); gate();
+  });
+});
+$("#cfSair").onclick = () => sair();
+// na Conta: trocar frase-chave e gerar novo código de recuperação
+async function chaveExportavel(frase) { return unwrapK(COFRE.wrapSenha, await kdf(frase, ub64(COFRE.salt), COFRE.iter), true) }
+$("#fFrase").addEventListener("submit", e => { e.preventDefault(); const er = $("#fErr"), at = $("#fAtual").value, a = $("#fNova").value, b = $("#fNova2").value; er.textContent = $("#fOk").textContent = "";
+  const v = validaFrase(a, b); if (v) return er.textContent = v;
+  ocupado($("#fBtn"), async () => {
+    let dk; try { dk = await chaveExportavel(at) } catch (err) { return er.textContent = "A frase-chave atual está incorreta." }
+    const salt = rand(16); await setDoc(doc(fs, "config", "cofre"), { ...COFRE, salt: b64(salt), iter: ITER, wrapSenha: await wrapK(dk, await kdf(a, salt, ITER)) });
+    $("#fAtual").value = $("#fNova").value = $("#fNova2").value = ""; $("#fOk").textContent = "Frase-chave alterada em todos os aparelhos.";
+  });
+});
+$("#novoCodigo").onclick = () => { $("#ncBox").hidden = false; $("#ncFrase").focus() };
+$("#ncBtn").onclick = () => ocupado($("#ncBtn"), async () => {
+  const er = $("#ncErr"); er.textContent = "";
+  let dk; try { dk = await chaveExportavel($("#ncFrase").value) } catch (err) { return er.textContent = "Frase-chave incorreta." }
+  const code = genCode(), saltRec = rand(16);
+  await setDoc(doc(fs, "config", "cofre"), { ...COFRE, saltRec: b64(saltRec), iterRec: ITER_REC, wrapRec: await wrapK(dk, await kdf(normCode(code), saltRec, ITER_REC)) });
+  $("#ncFrase").value = ""; $("#ncCodigo").textContent = code; $("#ncCodigoBox").hidden = false; er.textContent = "";
 });
 
 $("#fLogin").addEventListener("submit", async e => {
@@ -193,7 +325,7 @@ $("#fSenha").addEventListener("submit", async e => {
   } catch (err) { er.textContent = err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" ? "A senha atual está incorreta." : msgAuth(err) }
   finally { $("#sBtn").disabled = false }
 });
-async function sair(msg) { await signOut(auth).catch(() => {}); if (msg) $("#lErr").textContent = msg }
+async function sair(msg) { if (auth.currentUser) await idb("del", auth.currentUser.uid); KEY = null; decCache.clear(); await signOut(auth).catch(() => {}); if (msg) $("#lErr").textContent = msg }
 $("#sair").onclick = () => sair();
 
 /* ---------- navegação ---------- */
@@ -510,13 +642,39 @@ $("#csv").onclick = () => {
   const H = historico();
   const rows = [["Cliente", "WhatsApp", "Tipo de cliente", "Local", "Data e hora", "Reparos", "Valor final", "Status", "Motivo", "Contato", "Precificado", "Agendado", "Iniciado", "Finalizado", "Duração"]];
   for (const a of S.at) { const sq = seqCli(a, H); rows.push([nomeCli(a), telCli(a), sq === 1 ? "Novo" : sq > 1 ? "Retorno (" + sq + "º)" : "—", ondeTxt(a), a.dataHora, (a.itens || []).map(i => i.nome).join(" + "), calc(a).final.toFixed(2).replace(".", ","), status(a), a.motivo, ...ETAPAS.map(([e]) => a.etapas?.[e] || ""), fdur(duracao(a))]) }
+  toast("Atenção: o CSV sai sem criptografia. Guarde-o com cuidado.");
   saveFile("atendimentos.csv", "\ufeff" + rows.map(r => r.map(q).join(";")).join("\r\n"), "text/csv");
 };
-$("#backup").onclick = () => saveFile(`backup-agenda-reparos-${nowStr().slice(0, 10)}.json`, JSON.stringify({ app: "agenda-reparos", versao: 1, exportadoEm: nowStr(), clientes: S.cl, atendimentos: S.at, reparos: S.rp, painel: S.dash }, null, 1), "application/json");
+$("#backup").onclick = async () => {
+  if (!KEY || !COFRE) return;
+  const dados = await encStr(KEY, JSON.stringify({ clientes: S.cl, atendimentos: S.at, reparos: S.rp, painel: S.dash }));
+  const { v, iter, iterRec, salt, saltRec, wrapSenha, wrapRec, check } = COFRE;
+  if (saveFile(`backup-agenda-reparos-${nowStr().slice(0, 10)}.json`, JSON.stringify({ app: "agenda-reparos", versao: 2, cifrado: true, exportadoEm: nowStr(), cofre: { v, iter, iterRec, salt, saltRec, wrapSenha, wrapRec, check }, dados }), "application/json"))
+    toast("Backup criptografado baixado. Para abri-lo é preciso a frase-chave ou o código de recuperação.");
+};
+function pedeFrase() { // pergunta a frase-chave (ou código) de um backup feito com outra proteção
+  return new Promise(res => {
+    $("#pfFrase").value = ""; $("#pfErr").textContent = ""; openDlg("#dlgFrase", "#pfFrase");
+    const fim = v => { $("#pfOk").onclick = $("#pfCancel").onclick = null; close("#dlgFrase"); res(v) };
+    $("#pfOk").onclick = () => fim($("#pfFrase").value); $("#pfCancel").onclick = () => fim(null);
+  });
+}
+async function abreBackup(j) {
+  try { return JSON.parse(await decStr(KEY, j.dados)) } catch (e) {}
+  for (;;) {
+    const f = await pedeFrase(); if (f == null) throw { cancel: true };
+    const c = j.cofre; let k = null;
+    try { k = await unwrapK(c.wrapSenha, await kdf(f, ub64(c.salt), c.iter), false) } catch (e) {}
+    if (!k && normCode(f).length === 32) try { k = await unwrapK(c.wrapRec, await kdf(normCode(f), ub64(c.saltRec), c.iterRec || ITER_REC), false) } catch (e) {}
+    if (k) return JSON.parse(await decStr(k, j.dados));
+    toast("Frase-chave ou código incorreto.");
+  }
+}
 $("#restaurar").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
-    const j = JSON.parse(await f.text()); if (j.app !== "agenda-reparos") throw 0;
+    let j = JSON.parse(await f.text()); if (j.app !== "agenda-reparos") throw 0;
+    if (j.cifrado) { try { j = { ...j, ...(await abreBackup(j)) } } catch (x) { if (x && x.cancel) return; throw x } }
     const at = Array.isArray(j.atendimentos) ? j.atendimentos : [], rp = Array.isArray(j.reparos) ? j.reparos : [];
     const cl = Array.isArray(j.clientes) ? j.clientes : [];
     for (const c of cl) if (c && c.id) await put("clientes", { ...c });

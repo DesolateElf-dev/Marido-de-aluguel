@@ -62,6 +62,12 @@ Com isso, só esse usuário consegue ler ou gravar dados. Qualquer outra pessoa,
 - **Regras do banco** liberam leitura e escrita somente para o UID cadastrado.
 - **Inscrição desativada**: não é possível criar novas contas pelo app.
 - **Troca de senha** em Conta: pede a senha atual antes de aceitar a nova (mínimo de 8 caracteres).
+- **Criptografia dos dados dos clientes (de ponta a ponta):** nome, telefone, endereço, apartamento, observações e motivos são cifrados **no próprio aparelho** (AES-256-GCM, Web Crypto do navegador) antes de ir para o Firebase. No banco, e até no Console do Firebase, aparece só texto embaralhado. Valores, datas e reparos ficam abertos para o painel funcionar.
+  - No primeiro acesso, o app pede uma **frase-chave** (diferente da senha de login) e mostra um **código de recuperação**. **Anote o código em papel**: se a frase-chave for esquecida, só ele devolve o acesso. O "Esqueceu a senha?" recupera o login, mas **não** os dados.
+  - Cada aparelho pede a frase-chave uma vez; ela é pedida de novo depois de **Sair**.
+  - Em **Conta** dá para trocar a frase-chave e gerar um novo código de recuperação.
+  - Dados gravados antes da criptografia são cifrados automaticamente no primeiro acesso.
+  - O **backup** sai criptografado. O **CSV** sai legível (para abrir no Excel), então guarde-o com cuidado.
 - **Esqueceu a senha?** envia um link de redefinição para o e-mail. Esse botão só aparece no **ambiente produtivo** (o endereço `*.github.io` ou o domínio configurado em `config.js`). Em qualquer outro endereço (ex.: abrindo o arquivo no computador para testes) o app mostra a faixa "Ambiente de desenvolvimento" e esconde essa opção.
 
 ## Clientes
@@ -78,6 +84,24 @@ Na versão do Claude, use **Tipos de reparo > Baixar backup**. Aqui, abra **Cont
 
 ## Outlook
 Ao salvar um agendamento, o botão **Adicionar ao Outlook** abre o Outlook (pessoal ou do trabalho) com o evento já preenchido. Também é possível **Baixar .ics**, que funciona em qualquer agenda.
+
+## Custos
+
+Dentro do uso de um profissional autônomo, o custo é **zero**:
+
+| Item | Limite gratuito | Uso estimado do app |
+|---|---|---|
+| GitHub Pages | 1 GB de site, 100 GB de tráfego/mês | ~0,1 MB de site |
+| Firebase Authentication (e-mail/senha) | 50 mil usuários ativos/mês | 1 usuário |
+| Cloud Firestore — leituras | 50 mil por dia | algumas centenas por dia |
+| Cloud Firestore — gravações | 20 mil por dia | dezenas por dia |
+| Cloud Firestore — armazenamento | 1 GB | ~1 MB a cada mil atendimentos |
+| E-mails de "Esqueceu a senha" | incluídos | — |
+| Criptografia | embutida no navegador | — |
+
+- O plano **Spark** do Firebase não tem cartão cadastrado: se algum limite estourasse, o serviço pararia até o dia seguinte, **sem cobrança**.
+- Custos só apareceriam se vocês escolhessem algo pago: domínio próprio (ex.: `.com.br`, cerca de R$ 40/ano), mudar para o plano Blaze do Firebase (cobrança por uso) ou verificação em duas etapas por SMS.
+- O app é independente da assinatura do Claude.
 
 ## Arquivos
 | Arquivo | Para que serve |

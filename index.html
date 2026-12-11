@@ -155,6 +155,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stk .c .bars i{display:block;width:100%;max-width:none;border-radius:0;min-height:0}
 .stk .c .bars i.nv,.lg.nv{background:var(--acc)}.stk .c .bars i.r,.lg.r{background:var(--ok)}
 .lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:baseline}
+.code{font:700 clamp(20px,5.5vw,26px)/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--soft);border:2px dashed var(--acc);border-radius:12px;padding:12px 14px;text-align:center;overflow-wrap:anywhere;user-select:all}
 /* login */
 .login{min-height:100vh;display:grid;grid-template-rows:auto 1fr}
 .login .hero{background:var(--pri);color:#fff;padding:calc(40px + env(safe-area-inset-top)) 20px 64px;text-align:center}
@@ -209,6 +210,48 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    <button class="btn pri full" id="rBtn" type="submit">Enviar link</button>
    <button class="link" type="button" id="rVoltar">Voltar para o login</button>
   </form>
+ </div>
+</section>
+
+<!-- COFRE: proteção dos dados dos clientes -->
+<section class="login" id="v-cofre" hidden>
+ <div><div class="hero"><h1>Dados protegidos</h1><p>Criptografia dos dados dos clientes</p></div><div class="tape"></div></div>
+ <div class="box">
+  <form id="cf-criar" novalidate>
+   <h2>Crie sua frase-chave</h2>
+   <p class="mut" style="margin-top:0">Nomes, telefones, endereços e observações serão embaralhados <b>no próprio celular</b> antes de ir para a internet. Só quem souber a frase-chave consegue ler.</p>
+   <p class="note">Ela é diferente da senha de login e <b>não pode ser recuperada por e-mail</b>. Use uma frase fácil de lembrar, por exemplo: <i>chuveiro azul do apto 42</i>.</p>
+   <label class="f"><span>Frase-chave <span class="hint">mínimo de 10 caracteres</span></span><span class="pw"><input id="cfNova" type="password" autocomplete="new-password"><button type="button" data-eye="cfNova">Mostrar</button></span></label>
+   <label class="f"><span>Repita a frase-chave</span><input id="cfNova2" type="password" autocomplete="new-password"></label>
+   <p class="err" id="cfErrCriar" role="alert"></p>
+   <button class="btn pri full" id="cfBtnCriar" type="submit">Ativar proteção</button>
+  </form>
+  <div id="cf-codigo" hidden>
+   <h2>Guarde o código de recuperação</h2>
+   <p class="mut" style="margin-top:0">Se a frase-chave for esquecida, <b>só este código</b> devolve o acesso aos dados. Anote no papel ou guarde num lugar seguro fora do celular.</p>
+   <p class="code" id="cfCodigo"></p>
+   <div class="bar"><button class="btn" type="button" id="cfCopiar">Copiar código</button></div>
+   <label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cfGuardei" style="width:22px;min-height:22px"><span style="margin:0">Anotei o código num lugar seguro</span></label>
+   <button class="btn pri full" type="button" id="cfContinuar" disabled>Continuar</button>
+  </div>
+  <form id="cf-abrir" hidden novalidate>
+   <h2>Desbloquear dados</h2>
+   <p class="mut" style="margin-top:0">Digite a frase-chave para ler os dados neste aparelho. Ela é pedida de novo só se você sair da conta.</p>
+   <label class="f"><span>Frase-chave</span><span class="pw"><input id="cfFrase" type="password" autocomplete="off"><button type="button" data-eye="cfFrase">Mostrar</button></span></label>
+   <p class="err" id="cfErrAbrir" role="alert"></p>
+   <button class="btn pri full" id="cfBtnAbrir" type="submit">Desbloquear</button>
+   <button class="link" type="button" id="cfEsqueci">Esqueci a frase-chave</button>
+  </form>
+  <form id="cf-recuperar" hidden novalidate>
+   <h2>Usar código de recuperação</h2>
+   <label class="f"><span>Código de recuperação</span><input id="cfRec" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-…" spellcheck="false"></label>
+   <label class="f"><span>Nova frase-chave</span><span class="pw"><input id="cfRecNova" type="password" autocomplete="new-password"><button type="button" data-eye="cfRecNova">Mostrar</button></span></label>
+   <label class="f"><span>Repita a nova frase-chave</span><input id="cfRecNova2" type="password" autocomplete="new-password"></label>
+   <p class="err" id="cfErrRec" role="alert"></p>
+   <button class="btn pri full" id="cfBtnRec" type="submit">Definir nova frase-chave</button>
+   <button class="link" type="button" id="cfVoltar">Voltar</button>
+  </form>
+  <button class="link" type="button" id="cfSair" style="display:block;margin-top:6px">Sair da conta</button>
  </div>
 </section>
 
@@ -281,12 +324,35 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <button class="btn blue" id="sBtn" type="submit">Salvar nova senha</button>
    </form>
   </div>
+  <div class="sec"><h3>Frase-chave dos dados</h3>
+   <p class="mut" style="margin-top:0">Os dados pessoais dos clientes ficam criptografados com ela. Trocar a frase vale para todos os aparelhos.</p>
+   <form id="fFrase" novalidate>
+    <label class="f"><span>Frase-chave atual</span><input id="fAtual" type="password" autocomplete="off"></label>
+    <label class="f"><span>Nova frase-chave <span class="hint">mínimo de 10 caracteres</span></span><input id="fNova" type="password" autocomplete="off"></label>
+    <label class="f"><span>Repita a nova frase-chave</span><input id="fNova2" type="password" autocomplete="off"></label>
+    <p class="err" id="fErr" role="alert"></p><p class="okmsg" id="fOk" role="status"></p>
+    <button class="btn blue" id="fBtn" type="submit">Trocar frase-chave</button>
+   </form>
+   <p style="margin-bottom:0"><button class="link" type="button" id="novoCodigo">Perdeu o código de recuperação? Gerar um novo</button></p>
+   <div id="ncBox" hidden>
+    <label class="f"><span>Frase-chave atual</span><input id="ncFrase" type="password" autocomplete="off"></label>
+    <p class="err" id="ncErr" role="alert"></p>
+    <button class="btn" type="button" id="ncBtn">Gerar novo código</button>
+    <div id="ncCodigoBox" hidden><p class="mut">Novo código (o anterior deixou de valer):</p><p class="code" id="ncCodigo"></p></div>
+   </div>
+  </div>
   <div class="sec"><h3>Backup dos dados</h3>
-   <p class="mut" style="margin-top:0">Guarde uma cópia de tudo num arquivo. Serve também para trazer o backup da versão do Claude.</p>
+   <p class="mut" style="margin-top:0">Guarde uma cópia de tudo num arquivo <b>criptografado</b>: para abri-lo é preciso a frase-chave ou o código de recuperação. Também restaura backups antigos e o da versão do Claude.</p>
    <div class="bar"><button class="btn" id="backup">Baixar backup</button><label class="btn" for="restaurar">Restaurar backup</label><input type="file" id="restaurar" accept=".json,application/json" hidden></div>
   </div>
  </div>
  <div class="foot"><span class="sp"></span><button class="btn danger" id="sair">Sair</button></div>
+</div></div>
+<div class="dlg" id="dlgFrase" role="dialog" aria-modal="true" aria-labelledby="pfTitle"><div class="sheet narrow">
+ <header><h2 id="pfTitle">Backup protegido</h2></header>
+ <div class="sb"><p class="mut" style="margin-top:0">Este backup foi feito com outra frase-chave. Digite a frase-chave daquela época ou o código de recuperação.</p>
+  <label class="f"><span>Frase-chave ou código</span><input id="pfFrase" type="password" autocomplete="off"></label><p class="err" id="pfErr"></p></div>
+ <div class="foot"><span class="sp"></span><button class="btn" type="button" id="pfCancel">Cancelar</button><button class="btn pri" type="button" id="pfOk">Abrir backup</button></div>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 
