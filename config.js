@@ -13,5 +13,7 @@ window.APP_CONFIG = {
   },
   // Opcional: se usar um domínio próprio em vez de *.github.io, coloque-o aqui
   // para que ele seja tratado como ambiente produtivo (ex.: "reparos.meudominio.com.br").
-  dominioProducao: ""
+  dominioProducao: "",
+  // Só para testes locais com os emuladores do Firebase (veja MANUAL_DO_DESENVOLVEDOR.md). Nunca publique com true.
+  emulador: false
 };

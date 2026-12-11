@@ -162,7 +162,7 @@ function startData() {
   const got = m => { if (!m.fromCache && --pend <= 0) { clearTimeout(t); note("") } };
   const fail = e => {
     clearTimeout(t);
-    if (e.code === "permission-denied" && !negado) { negado = true; sair("Este usuário não tem permissão para acessar os dados.") }
+    if (e.code === "permission-denied" && !negado) { negado = true; sair("Este usuário não tem permissão para acessar os dados.", auth.currentUser?.uid) }
     else if (!negado) note("Não foi possível ler os dados agora (" + (e.code || "erro") + ").");
   };
   for (const col of Object.keys(COLS)) {
@@ -205,7 +205,7 @@ if (auth) onAuthStateChanged(auth, u => {
     cofreUnsub = onSnapshot(doc(fs, "config", "cofre"), s => {
       if (s.metadata.fromCache && !s.exists()) return; // espera o servidor confirmar que não existe
       COFRE = s.exists() ? s.data() : null; gate();
-    }, e => { if (e.code === "permission-denied") sair("Este usuário não tem permissão para acessar os dados."); else $("#v-loading").textContent = "Não foi possível conectar (" + (e.code || "erro") + ")." });
+    }, e => { if (e.code === "permission-denied") sair("Este usuário não tem permissão para acessar os dados.", u.uid); else $("#v-loading").textContent = "Não foi possível conectar (" + (e.code || "erro") + ")." });
   } else { show("login"); fecharTodos(); setTimeout(() => $("#lEmail").focus(), 30) }
 });
 async function gate() {
@@ -325,7 +325,9 @@ $("#fSenha").addEventListener("submit", async e => {
   } catch (err) { er.textContent = err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" ? "A senha atual está incorreta." : msgAuth(err) }
   finally { $("#sBtn").disabled = false }
 });
-async function sair(msg) { if (auth.currentUser) await idb("del", auth.currentUser.uid); KEY = null; decCache.clear(); await signOut(auth).catch(() => {}); if (msg) $("#lErr").textContent = msg }
+async function sair(msg, soDeUid) {
+  if (soDeUid && auth.currentUser?.uid !== soDeUid) return; // evita derrubar um login novo feito no meio tempo
+  if (auth.currentUser) await idb("del", auth.currentUser.uid); KEY = null; decCache.clear(); await signOut(auth).catch(() => {}); if (msg) $("#lErr").textContent = msg }
 $("#sair").onclick = () => sair();
 
 /* ---------- navegação ---------- */

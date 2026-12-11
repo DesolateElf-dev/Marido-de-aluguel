@@ -111,3 +111,6 @@ Dentro do uso de um profissional autônomo, o custo é **zero**:
 | `config.js` | dados do projeto Firebase (preencher no passo 3) |
 | `firestore.rules` | regras de segurança do banco (colar no passo 2) |
 | `manifest.webmanifest`, `*.png` | ícone e instalação no celular |
+| `MANUAL_DE_USO.md` | manual do usuário: primeiro acesso, recuperação de conta e de dados, custos |
+| `MANUAL_DO_DESENVOLVEDOR.md` | arquitetura, modelo de dados, criptografia, testes e depuração |
+| `dev/` | testes automatizados com os emuladores do Firebase (não é usado pelo app) |

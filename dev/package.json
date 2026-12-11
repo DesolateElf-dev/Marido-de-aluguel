@@ -1,0 +1,14 @@
+{
+  "name": "agenda-reparos-dev",
+  "private": true,
+  "description": "Ferramentas de desenvolvimento e testes da Agenda de Reparos (não são publicadas no app).",
+  "scripts": {
+    "testar": "bash rodar-testes.sh",
+    "emuladores": "firebase emulators:start --only auth,firestore --project demo-reparos"
+  },
+  "devDependencies": {
+    "firebase": "10.14.1",
+    "firebase-tools": "13.35.1",
+    "playwright": "1.49.1"
+  }
+}
