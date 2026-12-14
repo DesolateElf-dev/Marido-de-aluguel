@@ -58,12 +58,13 @@ Logo depois do primeiro login aparece a tela **Dados protegidos > Crie sua frase
 > Este código só aparece **agora**. Se perder, dá para gerar outro depois (veja a [seção 5.3](#53-perdi-o-código-de-recuperação-mas-sei-a-frase-chave)).
 
 ### 2.4 Trocar a senha inicial
-Em seguida abre a janela **Conta**, com o aviso "Por segurança, troque a senha inicial agora".
-1. Em **Senha atual**, digite a senha inicial.
-2. Em **Nova senha**, digite uma senha só sua, com pelo menos 8 caracteres, e repita.
-3. Toque em **Salvar nova senha**.
+O app abre no **Painel**. No topo aparece o aviso "Você ainda está com a senha inicial?".
+1. Toque em **Trocar agora**. A janela **Conta** abre na parte de senha.
+2. Em **Senha atual**, digite a senha inicial.
+3. Em **Nova senha**, digite uma senha só sua, com pelo menos 8 caracteres, e repita.
+4. Toque em **Salvar nova senha**. O aviso some.
 
-Enquanto a senha inicial não for trocada, o app volta a lembrar disso sempre que for aberto.
+Se a senha já foi trocada de outro jeito (pelo link de "Esqueceu a senha?" ou pelo Console do Firebase), toque em **Já troquei**: o aviso não aparece mais.
 
 ### 2.5 Escolher as cores (opcional)
 Em **Conta > Aparência** há quatro paletas, todas no modo escuro: **Cobalto**, **Cobre**, **Petróleo** e **Grafite & lima**. A escolha vale para todos os aparelhos.
@@ -236,6 +237,9 @@ Confira a internet. O que for salvo sem conexão fica guardado no aparelho e sin
 
 **Atualizaram o app e eu não vejo a novidade.**
 Feche o app e abra de novo. Se não resolver, puxe a página para baixo para recarregar (ou use Ctrl+Shift+R no computador). O GitHub Pages leva até 10 minutos para atualizar.
+
+**Aparece o aviso "Você ainda está com a senha inicial?", mas eu já troquei.**
+Isso acontece quando a senha foi trocada pelo link de "Esqueceu a senha?". Toque em **Já troquei** e o aviso some de vez.
 
 **Posso usar no computador?**
 Sim. Abra o mesmo endereço, entre com e-mail e senha e digite a frase-chave.

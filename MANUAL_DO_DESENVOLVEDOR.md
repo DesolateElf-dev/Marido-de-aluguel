@@ -113,10 +113,10 @@ O `rodar-testes.sh`:
 
 O teste serve o app a partir da raiz do repositório, **substitui o `config.js`** por um que aponta para os emuladores, entrega o SDK do Firebase a partir de `node_modules` no lugar do CDN e simula dois endereços: `localhost` (desenvolvimento) e `teste.github.io` (produção).
 
-### O que é verificado (15 checagens)
+### O que é verificado (19 checagens)
 - **Ambientes:** faixa e "Esqueceu a senha?" corretos em desenvolvimento e em produção.
 - **Regras:** um usuário sem permissão é barrado.
-- **Primeiro acesso:** criação da frase-chave, código de recuperação e troca obrigatória da senha inicial.
+- **Primeiro acesso:** criação da frase-chave e código de recuperação; o app abre no Painel (sem janela por cima), com o aviso da senha inicial; "Trocar agora" e "Já troquei" escondem o aviso de vez.
 - **Cadastro:** cliente novo, cliente recorrente e as etiquetas de novo/retorno.
 - **Criptografia:** consulta o banco "por fora" e confere que nomes e telefones **não aparecem**.
 - **Painel:** a métrica de clientes novos x recorrentes aparece.
@@ -163,7 +163,7 @@ onAuthStateChanged
                               └─ senão → COFRE: desbloquear (frase) ou recuperar (código)
 APP (entrarApp → startData)
         ├─ escuta coleções clientes, atendimentos, reparos → decifra → render
-        ├─ escuta config/painel, config/preferencias (paleta), config/conta (lembrete da senha inicial)
+        ├─ escuta config/painel, config/preferencias (paleta), config/conta (aviso #avisoSenha no topo; nunca um diálogo)
         └─ migração: documentos antigos sem campo "p" são cifrados e regravados
 ```
 
@@ -208,7 +208,7 @@ Tudo fica na raiz do banco. Os IDs são gerados no cliente por `uid()` (timestam
 | Documento | Conteúdo |
 |---|---|
 | `config/cofre` | dados da criptografia (ver [seção 7](#7-criptografia-de-ponta-a-ponta)) |
-| `config/conta` | `{senhaTrocada: true, trocadaEm}`; sem ele, o app lembra de trocar a senha inicial |
+| `config/conta` | `{senhaTrocada: true, trocadaEm, informadoPeloUsuario?}`. Sem ele, o Painel mostra o aviso da senha inicial. É gravado ao trocar a senha em **Conta** ou ao tocar em **Já troquei**: uma troca feita pelo link de redefinição não é detectável pelo app. |
 | `config/painel` | `{ordem: [ids], ocultos: [ids], periodo}` do painel personalizável |
 | `config/preferencias` | `{paleta}` |
 

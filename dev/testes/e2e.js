@@ -57,11 +57,21 @@ async function entrar(p, base, email, senha) { await p.goto(base); await p.waitF
   await p.waitForSelector("#cf-codigo:not([hidden])", { timeout: 30000 });
   const CODIGO = await p.textContent("#cfCodigo"); ok(/^([A-Z0-9]{4}-){7}[A-Z0-9]{4}$/.test(CODIGO), "código de recuperação gerado");
   await p.check("#cfGuardei"); await p.click("#cfContinuar");
-  await p.waitForSelector("#dlgConta.open", { timeout: 15000 }); ok(await p.isVisible("#ctAviso"), "1º acesso pede troca da senha inicial");
+  await p.waitForSelector("#avisoSenha:not([hidden])", { timeout: 15000 });
+  ok(await p.isVisible("#v-painel") && !(await p.isVisible("#dlgConta.open")), "app abre no Painel, sem janela por cima");
+  ok(true, "aviso discreto da senha inicial aparece no topo");
+  await p.click("#avTrocar"); await p.waitForSelector("#dlgConta.open");
   await p.fill("#sAtual", SENHA); await p.fill("#sNova", NOVA); await p.fill("#sNova2", NOVA); await p.click("#sBtn");
   await p.waitForFunction(() => document.querySelector("#sOk").textContent || document.querySelector("#sErr").textContent, null, { timeout: 20000 });
   ok(!!(await p.textContent("#sOk")), "senha trocada " + await p.textContent("#sErr"));
   await p.click("#dlgConta [data-close]");
+  await espera(800); ok(await p.isHidden("#avisoSenha"), "aviso some depois de trocar a senha");
+  // "Já troquei" (senha trocada fora do app): apaga o registro, recarrega, dispensa e confere que não volta
+  await fetch(`${FS}/v1/projects/${PROJ}/databases/(default)/documents/config/conta`, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+  await p.reload(); await p.waitForSelector("#avisoSenha:not([hidden])", { timeout: 15000 });
+  ok(!(await p.isVisible("#dlgConta.open")), "sem registro de troca, o app continua abrindo no Painel (só o aviso)");
+  await p.click("#avJa"); await espera(800); await p.reload(); await p.waitForSelector("#v-app:not([hidden])"); await espera(2500);
+  ok(await p.isHidden("#avisoSenha"), "'Já troquei' esconde o aviso de vez");
 
   // 3. catálogo, cliente novo, cliente recorrente, criptografia no banco
   await p.goto(DEV + "#reparos"); await p.waitForSelector("#exemplos"); await p.click("#exemplos"); await espera(800);

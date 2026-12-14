@@ -155,7 +155,6 @@ async function del(col, id) {
 const saveDash = () => setDoc(doc(fs, "config", "painel"), S.dash).catch(() => {});
 function savePref() { if (fs && auth?.currentUser) setDoc(doc(fs, "config", "preferencias"), { paleta: document.documentElement.dataset.paleta }).catch(() => {}) }
 
-let avisoSenhaMostrado = false;
 function startData() {
   ready = false; let pend = Object.keys(COLS).length, negado = false;
   const t = setTimeout(() => note("Ainda carregando seus dados… se demorar, confira a internet. O que você salvar fica guardado e sincroniza depois."), 10000);
@@ -182,11 +181,12 @@ function startData() {
   unsubs.push(onSnapshot(doc(fs, "config", "painel"), s => { if (s.exists()) S.dash = { ...s.data() }; if (view === "painel" && ready) renderDash() }, fail));
   unsubs.push(onSnapshot(doc(fs, "config", "preferencias"), s => { if (s.exists() && s.data().paleta) setPaleta(s.data().paleta) }, fail));
   unsubs.push(onSnapshot(doc(fs, "config", "conta"), s => {
-    if (s.metadata.fromCache || avisoSenhaMostrado) return;
-    if (!(s.exists() && s.data().senhaTrocada)) { avisoSenhaMostrado = true; abrirConta(true) }
+    // lembrete discreto no topo (nunca abre janela por cima da tela inicial)
+    if (s.metadata.fromCache && !s.exists()) return;
+    $("#avisoSenha").hidden = !!(s.exists() && s.data().senhaTrocada);
   }, fail));
 }
-function stopData() { unsubs.forEach(u => u()); unsubs = []; S = { at: [], rp: [], cl: [], dash: null }; ready = false }
+function stopData() { unsubs.forEach(u => u()); unsubs = []; $("#avisoSenha").hidden = true; S = { at: [], rp: [], cl: [], dash: null }; ready = false }
 
 /* ---------- autenticação ---------- */
 const msgAuth = e => ({
@@ -307,6 +307,11 @@ function abrirConta(aviso) {
   openDlg("#dlgConta", aviso ? "#sAtual" : null);
 }
 $("#conta").onclick = () => abrirConta(false);
+$("#avTrocar").onclick = () => { abrirConta(true); setTimeout(() => $("#secSenha").scrollIntoView({ block: "start" }), 40) };
+$("#avJa").onclick = async () => { // trocou pelo link "Esqueceu a senha?" ou pelo Console: só registra e esconde o aviso
+  $("#avisoSenha").hidden = true;
+  await setDoc(doc(fs, "config", "conta"), { senhaTrocada: true, trocadaEm: nowStr(), informadoPeloUsuario: true }).catch(() => toast("Não foi possível salvar. Tente de novo."));
+};
 $("#fSenha").addEventListener("submit", async e => {
   e.preventDefault(); const a = $("#sAtual").value, n = $("#sNova").value, n2 = $("#sNova2").value, er = $("#sErr");
   er.textContent = $("#sOk").textContent = "";

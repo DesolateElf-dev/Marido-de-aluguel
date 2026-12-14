@@ -151,6 +151,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pick .hint{white-space:nowrap}
 .cliCard{display:flex;gap:10px;align-items:center;justify-content:space-between;border:2px solid var(--acc);border-radius:12px;padding:10px 14px;margin-bottom:12px}
 .okt{color:var(--ink)}
+.note.aviso{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-left:4px solid var(--acc)}
+.note.aviso[hidden]{display:none}
 .stk .c .bars{display:flex;flex-direction:column;width:100%;max-width:46px;min-height:2px;border-radius:6px 6px 0 0;overflow:hidden}
 .stk .c .bars i{display:block;width:100%;max-width:none;border-radius:0;min-height:0}
 .stk .c .bars i.nv,.lg.nv{background:var(--acc)}.stk .c .bars i.r,.lg.r{background:var(--ok)}
@@ -178,6 +180,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
  .g2{grid-template-columns:minmax(0,1fr)}
  .top h1{flex-basis:100%;font-size:32px}.top h1 small{display:none}.top .trow .btn.pri{flex:1}
  #busca{max-width:none!important;flex:1 1 100%;order:3}
+ .tabs{gap:0}.tabs a{padding:10px 11px;font-size:15px}
  .step{grid-template-columns:44px minmax(0,1fr)}.step input{grid-column:2}
  .item{grid-template-columns:minmax(0,1fr) 70px auto}.item .n{grid-column:1/3}
  table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}
@@ -272,6 +275,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </header>
 <div class="tape"></div>
 <main>
+ <div class="note aviso" id="avisoSenha" hidden><span>Você ainda está com a <b>senha inicial</b>? Por segurança, troque por uma só sua.</span><span class="bar" style="margin:0"><button class="btn sm blue" type="button" id="avTrocar">Trocar agora</button><button class="btn sm" type="button" id="avJa">Já troquei</button></span></div>
  <div class="note" id="note" hidden></div>
  <section id="v-painel" hidden>
   <div class="bar"><h2>Painel</h2>
