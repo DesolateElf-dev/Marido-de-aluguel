@@ -51,6 +51,7 @@ Histórico: o app nasceu como artefato do Claude (persistência própria) e foi 
 ├── icon-192.png, icon-512.png, apple-touch-icon.png
 ├── .nojekyll             # o GitHub Pages serve os arquivos como estão
 ├── README.md             # implantação passo a passo
+├── CHANGELOG.md          # histórico de versões (tags vX.Y.Z)
 ├── MANUAL_DE_USO.md      # manual do usuário
 ├── MANUAL_DO_DESENVOLVEDOR.md
 └── dev/                  # NÃO é usado pelo app: ferramentas de teste
@@ -274,6 +275,7 @@ cofre.check = AES-GCM(DK, "ok")   → valida se uma chave é a do cofre atual
 | Atendimentos antigos sem `clienteId` são agrupados por telefone (≥ 8 dígitos) ou pelo nome em minúsculas | `chaveCli()` |
 | Duplicidade de cliente: mesmo telefone (≥ 8 dígitos) ou mesmo nome (sem diferenciar maiúsculas) | `achaDup()` |
 | Data de referência para os períodos do painel: finalizado, senão dataHora, senão contato | `refData()` |
+| Título do evento no Outlook/.ics: `"<reparos> – <cliente>"`, reparos unidos por `" + "` e com `"2x "` quando a quantidade é maior que 1; sem reparo, `"Reparo – <cliente>"` | `tituloEvento()`, `listaReparos()` |
 | Datas são **strings de hora local** (`localStr()`); nunca use `toISOString()` para elas | utilidades |
 
 ---
@@ -356,6 +358,21 @@ Troque `10.14.1` nos três `import` do `app.js` **e** em `dev/package.json`, rod
 
 ## 12. Deploy e operação
 
+### Versionamento
+- **Versionamento semântico:** `MAIOR` quando muda algo incompatível (ex.: formato de dados ou do cofre); `MENOR` para recurso novo; `CORREÇÃO` para correções.
+- **A cada publicação:**
+  1. atualize `APP_VERSAO`, no topo do `app.js`;
+  2. registre a mudança no [`CHANGELOG.md`](CHANGELOG.md);
+  3. rode os testes;
+  4. faça o commit;
+  5. crie a tag e envie:
+```bash
+git tag -a v1.2.0 -m "v1.2.0: resumo da mudança"
+git push origin main --tags
+```
+- **Voltar a uma versão anterior:** `git checkout v1.0.1 -- .`, depois commit e push em `main`. Os dados do Firebase não voltam junto.
+
+### Publicação
 - **Publicar:** um push para a branch `main` publica o app. O GitHub Pages está configurado em *Settings > Pages* → *Deploy from a branch* → `main` / `(root)`, e leva de 1 a 10 minutos.
 - O CDN do GitHub Pages guarda cópias por ~10 minutos. Se alguém continuar vendo a versão antiga, peça um recarregamento forçado.
 - **Antes de publicar:** rode `cd dev && npm run testar`.

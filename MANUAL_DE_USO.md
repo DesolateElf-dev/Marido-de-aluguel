@@ -112,7 +112,7 @@ Toque em **+ Novo atendimento**.
 
 ### 3.2 Enviar para o Outlook
 Com data e hora preenchidas, a ficha mostra:
-- **Adicionar ao Outlook:** abre o Outlook pessoal (Hotmail/Outlook.com) com o evento já preenchido. Basta salvar lá.
+- **Adicionar ao Outlook:** abre o Outlook pessoal (Hotmail/Outlook.com) com o evento já preenchido. O título do evento traz o reparo e o cliente (ex.: "Trocar chuveiro – Dona Marta") e a descrição traz telefone, valor e observações. Basta salvar lá.
 - **Outlook do trabalho:** o mesmo, para contas corporativas.
 - **Baixar .ics:** arquivo que funciona em qualquer agenda (Outlook, Google Agenda, iPhone).
 

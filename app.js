@@ -5,7 +5,13 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendP
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc,
   onSnapshot, setDoc, deleteDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+// Versão do app: siga o CHANGELOG.md e crie a tag vX.Y.Z no GitHub a cada publicação
+const APP_VERSAO = "1.1.0";
+
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+// põe o cursor num campo depois que a tela aparece, mas nunca "rouba" o cursor de quem já começou a digitar
+const digitando = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) };
+const focarDepois = (alvo, ms = 30) => setTimeout(() => { if (!digitando()) (typeof alvo === "function" ? alvo() : alvo)?.focus() }, ms);
 const CFG = window.APP_CONFIG || {};
 
 /* ---------- ambiente ---------- */
@@ -29,6 +35,7 @@ function setPaleta(p) {
   if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue("--pri").trim();
   $$(".sw").forEach(b => { b.classList.toggle("on", b.dataset.p === p); b.setAttribute("aria-pressed", b.dataset.p === p) });
 }
+$("#versao").textContent = "Versão " + APP_VERSAO;
 $("#sws").innerHTML = PALETAS.map(([k, l, c]) => `<button type="button" class="sw" data-p="${k}"><i>${c.map(x => `<b style="background:${x}"></b>`).join("")}</i>${l}</button>`).join("");
 $("#sws").addEventListener("click", e => { const b = e.target.closest(".sw"); if (b) { setPaleta(b.dataset.p); savePref() } });
 setPaleta(document.documentElement.dataset.paleta);
@@ -206,7 +213,7 @@ if (auth) onAuthStateChanged(auth, u => {
       if (s.metadata.fromCache && !s.exists()) return; // espera o servidor confirmar que não existe
       COFRE = s.exists() ? s.data() : null; gate();
     }, e => { if (e.code === "permission-denied") sair("Este usuário não tem permissão para acessar os dados.", u.uid); else $("#v-loading").textContent = "Não foi possível conectar (" + (e.code || "erro") + ")." });
-  } else { show("login"); fecharTodos(); setTimeout(() => $("#lEmail").focus(), 30) }
+  } else { show("login"); fecharTodos(); focarDepois($("#lEmail")) }
 });
 async function gate() {
   if (etapaCodigo) return;
@@ -222,7 +229,7 @@ function entrarApp() { if (appIniciado) return; appIniciado = true; fecharTodos(
 function cofreModo(m) {
   show("cofre"); for (const k of ["criar", "codigo", "abrir", "recuperar"]) $("#cf-" + k).hidden = k !== m;
   $$("#v-cofre .err").forEach(e => e.textContent = "");
-  setTimeout(() => $(`#cf-${m} input`)?.focus(), 30);
+  focarDepois(() => $(`#cf-${m} input`));
 }
 function validaFrase(a, b) { if (a.length < 10) return "A frase-chave precisa ter pelo menos 10 caracteres."; if (a !== b) return "As duas frases não são iguais."; return "" }
 async function ocupado(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = "Aguarde…"; try { await fn() } finally { btn.disabled = false; btn.textContent = t } }
@@ -551,18 +558,21 @@ function drawSteps() {
 function drawDur() { const d = duracao(E); $("#a_dur").innerHTML = d > 0 ? `<div class="dur">Duração do reparo: ${esc(fdur(d))}</div>` : (E.etapas.iniciado && !E.etapas.finalizado ? '<p class="hint">A duração aparece quando o reparo for finalizado.</p>' : "") }
 function drawFail() { $("#a_failbox").hidden = !E.fracassado }
 const fimEvento = a => new Date(pdate(a.dataHora).getTime() + Math.max(1, calc(a).horas || 1) * 3600000);
-const descr = a => [`Cliente: ${nomeCli(a)}`, telCli(a) ? `WhatsApp: ${telCli(a)}` : "", `Reparos: ${(a.itens || []).map(i => (num(i.qtd) > 1 ? i.qtd + "x " : "") + i.nome).join(", ") || "—"}`, `Valor: ${brl(calc(a).final)}`, a.obs ? `Obs.: ${a.obs}` : ""].filter(Boolean).join("\n");
+const listaReparos = (a, sep) => (a.itens || []).map(i => (num(i.qtd) > 1 ? i.qtd + "x " : "") + i.nome).join(sep);
+// título do evento no Outlook/.ics: "Reparo(s) – Cliente", ex.: "Trocar chuveiro – Dona Marta"
+const tituloEvento = a => `${listaReparos(a, " + ") || "Reparo"} – ${nomeCli(a)}`;
+const descr = a => [`Cliente: ${nomeCli(a)}`, telCli(a) ? `WhatsApp: ${telCli(a)}` : "", `Reparos: ${listaReparos(a, ", ") || "—"}`, `Valor: ${brl(calc(a).final)}`, a.obs ? `Obs.: ${a.obs}` : ""].filter(Boolean).join("\n");
 function outlookUrl(a, h) {
   const s = pdate(a.dataHora), e = fimEvento(a);
   const off = d => { const m = -d.getTimezoneOffset(), sg = m >= 0 ? "+" : "-", A = Math.abs(m); return `${localStr(d)}:00${sg}${pad(Math.floor(A / 60))}:${pad(A % 60)}` };
-  const P = { path: "/calendar/action/compose", rru: "addevent", subject: `Reparo: ${nomeCli(a)}`, startdt: off(s), enddt: off(e), location: ondeTxt(a), body: descr(a) };
+  const P = { path: "/calendar/action/compose", rru: "addevent", subject: tituloEvento(a), startdt: off(s), enddt: off(e), location: ondeTxt(a), body: descr(a) };
   return `https://${h}/calendar/0/deeplink/compose?` + Object.entries(P).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
 }
 function ics(a) {
   const s = pdate(a.dataHora), e = fimEvento(a);
   const z = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const t = v => String(v).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, m => "\\" + m);
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Agenda de Reparos//PT-BR", "METHOD:PUBLISH", "BEGIN:VEVENT", `UID:${a.id}@agenda-reparos`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(s)}`, `DTEND:${z(e)}`, `SUMMARY:${t("Reparo: " + nomeCli(a))}`, `LOCATION:${t(ondeTxt(a))}`, `DESCRIPTION:${t(descr(a))}`, "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "DESCRIPTION:Lembrete de reparo", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Agenda de Reparos//PT-BR", "METHOD:PUBLISH", "BEGIN:VEVENT", `UID:${a.id}@agenda-reparos`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(s)}`, `DTEND:${z(e)}`, `SUMMARY:${t(tituloEvento(a))}`, `LOCATION:${t(ondeTxt(a))}`, `DESCRIPTION:${t(descr(a))}`, "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "DESCRIPTION:Lembrete de reparo", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }
 function saveFile(filename, data, mime) {
   try { const u = URL.createObjectURL(new Blob([data], { type: mime })); const a = document.createElement("a"); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); return true }
@@ -599,7 +609,7 @@ function addItem(r) {
 }
 $("#atSheet").addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.cm) { E._modo = t.dataset.cm; if (E._modo === "novo") { E.clienteId = null; E.cliente = E._novo.nome; E.whats = E._novo.tel } else if (!E.clienteId) { E.cliente = ""; E.whats = "" } drawCli(); drawCal(); setTimeout(() => (E._modo === "novo" ? $("#a_novoNome") : $("#a_busca"))?.focus(), 20) }
+  if (t.dataset.cm) { E._modo = t.dataset.cm; if (E._modo === "novo") { E.clienteId = null; E.cliente = E._novo.nome; E.whats = E._novo.tel } else if (!E.clienteId) { E.cliente = ""; E.whats = "" } drawCli(); drawCal(); focarDepois(() => E._modo === "novo" ? $("#a_novoNome") : $("#a_busca"), 20) }
   if (t.dataset.pick) { const c = S.cl.find(x => x.id === t.dataset.pick); if (c) { E.clienteId = c.id; E._modo = "conhecido"; E.cliente = c.nome; E.whats = c.telefone || ""; drawCli(); drawCal() } }
   if (t.dataset.trocar != null) { E.clienteId = null; E.cliente = E.whats = ""; $("#a_busca").value = ""; drawCli(); drawCal(); $("#a_busca").focus() }
   if (t.dataset.local) { E.local = t.dataset.local; drawLocal(); autoDesl(); drawSum(); drawCal() }
@@ -635,7 +645,7 @@ function saveAt() {
 
 /* ---------- diálogos e avisos ---------- */
 let lastFocus = null;
-function openDlg(sel, focus) { lastFocus = document.activeElement; $(sel).classList.add("open"); document.body.style.overflow = "hidden"; setTimeout(() => { (focus ? $(focus) : $(sel + " [data-close]"))?.focus() }, 30) }
+function openDlg(sel, focus) { lastFocus = document.activeElement; $(sel).classList.add("open"); document.body.style.overflow = "hidden"; focarDepois(() => focus ? $(focus) : $(sel + " [data-close]")) }
 function close(sel) { $(sel).classList.remove("open"); if (!$$(".dlg.open").length) { document.body.style.overflow = ""; lastFocus?.focus?.() } }
 function fecharTodos() { $$(".dlg.open").forEach(d => d.classList.remove("open")); document.body.style.overflow = "" }
 $$(".dlg").forEach(d => d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) close("#" + d.id) }));

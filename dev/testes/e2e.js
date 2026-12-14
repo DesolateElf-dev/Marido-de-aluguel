@@ -75,8 +75,12 @@ async function entrar(p, base, email, senha) { await p.goto(base); await p.waitF
 
   // 3. catálogo, cliente novo, cliente recorrente, criptografia no banco
   await p.goto(DEV + "#reparos"); await p.waitForSelector("#exemplos"); await p.click("#exemplos"); await espera(800);
-  await p.click("#novoAt"); await p.click('[data-cm="novo"]'); await p.fill("#a_novoNome", "Joana Prado"); await p.fill("#a_novoTel", "(11) 95555-4444");
-  await p.fill("#a_apto", "77"); await p.selectOption("#a_add", { index: 1 }); await p.fill("#a_dataHora", "2030-01-10T09:00"); await p.click("#a_ok"); await espera(1000);
+  await p.click("#novoAt"); await p.click('[data-cm="novo"]'); await p.waitForFunction(() => document.activeElement?.id === "a_novoNome"); await p.fill("#a_novoNome", "Joana Prado"); await p.fill("#a_novoTel", "(11) 95555-4444");
+  await p.fill("#a_apto", "77"); await p.selectOption("#a_add", { index: 1 }); await p.fill("#a_dataHora", "2030-01-10T09:00");
+  const reparo1 = (await p.$eval("#a_itens .item span", e => e.firstChild.textContent)).trim();
+  const assunto = new URL(await p.getAttribute("#a_cal a.btn.blue", "href")).searchParams.get("subject");
+  ok(assunto === `${reparo1} – Joana Prado`, `título do evento no Outlook = "reparo – cliente" (${assunto})`);
+  await p.click("#a_ok"); await espera(1000);
   await p.click("#novoAt"); await p.fill("#a_busca", "Joana"); await p.click("#a_picks .pick"); await p.fill("#a_apto", "77"); await p.click("#a_ok"); await espera(1000);
   await p.goto(DEV + "#atendimentos"); await p.waitForSelector(".ticket");
   const tags = await p.$$eval(".ticket .tag.novo, .ticket .tag.ret", t => t.map(x => x.textContent));
